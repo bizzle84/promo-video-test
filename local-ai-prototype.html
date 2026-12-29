@@ -38,6 +38,7 @@ let source=null,cutout=null,segmenter=null;
 document.querySelector('#device').textContent=('gpu' in navigator)?'WebGPU available':'CPU / WASM mode';
 fileInput.addEventListener('change',()=>{
  const file=fileInput.files?.[0];if(!file)return;
+ if(file.size>15*1024*1024){status.textContent='Please choose an image under 15 MB for this device-side test.';fileInput.value='';return;}
  if(source)URL.revokeObjectURL(source);source=URL.createObjectURL(file);cutout=null;save.disabled=true;run.disabled=false;
  const img=new Image();img.onload=()=>{preview.classList.remove('ready');preview.innerHTML='';img.alt='Selected source photo';img.style.maxHeight='420px';preview.append(img);};img.src=source;
  status.textContent='Photo selected. Ready to process on this device.';
@@ -45,7 +46,7 @@ fileInput.addEventListener('change',()=>{
 run.addEventListener('click',async()=>{
  if(!source)return;run.disabled=true;progress.style.width='8%';status.textContent='Loading the local AI engine…';
  try{
-  if(!segmenter){env.allowLocalModels=false;env.useBrowserCache=true;segmenter=await pipeline('background-removal','Xenova/modnet',{progress_callback:p=>{if(p.status==='progress'&&p.progress!=null){progress.style.width=Math.max(8,Math.min(90,p.progress))+'%';status.textContent='Downloading model: '+Math.round(p.progress)+'%';}}});}
+  if(!segmenter){env.allowLocalModels=false;env.useBrowserCache=true;segmenter=await pipeline('background-removal','Xenova/modnet',{device:'wasm',dtype:'q8',progress_callback:p=>{if(p.status==='progress'&&p.progress!=null){progress.style.width=Math.max(8,Math.min(90,p.progress))+'%';status.textContent='Downloading model: '+Math.round(p.progress)+'%';}}});}
   status.textContent='Separating the subject on your device…';progress.style.width='94%';
   const result=await segmenter(source);cutout=result[0].toCanvas();
   cutout.toBlob(blob=>{if(!blob){status.textContent='Could not create the PNG on this device.';run.disabled=false;return;}if(window.cutoutUrl)URL.revokeObjectURL(window.cutoutUrl);window.cutoutUrl=URL.createObjectURL(blob);const out=new Image();out.onload=()=>{preview.innerHTML='';preview.classList.add('ready');out.alt='AI background-removed subject';preview.append(out);save.disabled=false;progress.style.width='100%';status.textContent='Done. Your photo has been separated locally.';run.disabled=false;};out.src=window.cutoutUrl;},'image/png');
