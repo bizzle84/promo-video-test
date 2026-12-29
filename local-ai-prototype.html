@@ -35,6 +35,25 @@ h1{font-size:clamp(30px,7vw,48px);line-height:1.02;letter-spacing:-.055em;margin
 import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
 const fileInput=document.querySelector('#file'),run=document.querySelector('#run'),status=document.querySelector('#status'),progress=document.querySelector('#progress'),preview=document.querySelector('#preview'),save=document.querySelector('#save');
 let source=null,cutout=null,segmenter=null;
+function refineCutout(input){
+ const c=document.createElement('canvas');c.width=input.width;c.height=input.height;
+ const x=c.getContext('2d',{willReadFrequently:true});if(!x)throw new Error('Canvas is unavailable.');
+ x.drawImage(input,0,0);const w=c.width,h=c.height,im=x.getImageData(0,0,w,h),d=im.data,n=w*h;
+ const seen=new Uint8Array(n),queue=new Int32Array(n);let best=[],bestSize=0;
+ for(let p=0;p<n;p++){if(seen[p]||d[p*4+3]<42)continue;let head=0,tail=0;queue[tail++]=p;seen[p]=1;
+  while(head<tail){const q=queue[head++],px=q%w,py=(q/w)|0;
+   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const nx=px+dx,ny=py+dy;if(nx<0||ny<0||nx>=w||ny>=h)continue;const z=ny*w+nx;if(!seen[z]&&d[z*4+3]>=42){seen[z]=1;queue[tail++]=z;}}
+  }
+  if(tail>bestSize){bestSize=tail;best=queue.slice(0,tail);}
+ }
+ if(!bestSize)throw new Error('The model did not find a clear subject.');
+ const keep=new Uint8Array(n);let minX=w,minY=h,maxX=0,maxY=0;
+ for(let k=0;k<best.length;k++){const p=best[k];keep[p]=1;const a=d[p*4+3];if(a<52)d[p*4+3]=0;const px=p%w,py=(p/w)|0;if(d[p*4+3]>8){if(px<minX)minX=px;if(px>maxX)maxX=px;if(py<minY)minY=py;if(py>maxY)maxY=py;}}
+ for(let p=0;p<n;p++)if(!keep[p])d[p*4+3]=0;
+ x.putImageData(im,0,0);
+ const pad=Math.round(Math.max(maxX-minX+1,maxY-minY+1)*.045),left=Math.max(0,minX-pad),top=Math.max(0,minY-pad),right=Math.min(w,maxX+pad+1),bottom=Math.min(h,maxY+pad+1);
+ const out=document.createElement('canvas');out.width=right-left;out.height=bottom-top;const ox=out.getContext('2d');ox.drawImage(c,left,top,out.width,out.height,0,0,out.width,out.height);return out;
+}
 document.querySelector('#device').textContent=('gpu' in navigator)?'WebGPU available':'CPU / WASM mode';
 fileInput.addEventListener('change',()=>{
  const file=fileInput.files?.[0];if(!file)return;
@@ -48,13 +67,13 @@ run.addEventListener('click',async()=>{
  try{
   if(!segmenter){env.allowLocalModels=false;env.useBrowserCache=true;segmenter=await pipeline('background-removal','Xenova/modnet',{device:'wasm',dtype:'q8',progress_callback:p=>{if(p.status==='progress'&&p.progress!=null){progress.style.width=Math.max(8,Math.min(90,p.progress))+'%';status.textContent='Downloading model: '+Math.round(p.progress)+'%';}}});}
   status.textContent='Separating the subject on your device…';progress.style.width='94%';
-  const result=await segmenter(source);cutout=result[0].toCanvas();
+  const result=await segmenter(source);status.textContent='Cleaning stray background and framing the subject…';cutout=refineCutout(result[0].toCanvas());
   let blob;
   if(typeof cutout.convertToBlob==='function'){blob=await cutout.convertToBlob({type:'image/png'});}
   else if(typeof cutout.toBlob==='function'){blob=await new Promise((resolve,reject)=>cutout.toBlob(b=>b?resolve(b):reject(new Error('PNG conversion returned no image.')),'image/png'));}
   else {const fallback=document.createElement('canvas');fallback.width=cutout.width;fallback.height=cutout.height;const ctx=fallback.getContext('2d');if(!ctx)throw new Error('Canvas is unavailable.');ctx.drawImage(cutout,0,0);blob=await new Promise((resolve,reject)=>fallback.toBlob(b=>b?resolve(b):reject(new Error('PNG conversion failed.')),'image/png'));}
   if(!blob)throw new Error('PNG conversion returned no image.');
-  if(window.cutoutUrl)URL.revokeObjectURL(window.cutoutUrl);window.cutoutUrl=URL.createObjectURL(blob);const out=new Image();out.onload=()=>{preview.innerHTML='';preview.classList.add('ready');out.alt='AI background-removed subject';preview.append(out);save.disabled=false;progress.style.width='100%';status.textContent='Done. Your photo has been separated locally.';run.disabled=false;};out.src=window.cutoutUrl;
+  if(window.cutoutUrl)URL.revokeObjectURL(window.cutoutUrl);window.cutoutUrl=URL.createObjectURL(blob);const out=new Image();out.onload=()=>{preview.innerHTML='';preview.classList.add('ready');out.alt='AI background-removed subject';preview.append(out);save.disabled=false;progress.style.width='100%';status.textContent='Done. Background cleaned and subject cropped locally.';run.disabled=false;};out.src=window.cutoutUrl;
  }catch(e){console.error(e);status.textContent='Cut-out failed: '+String(e?.message||'unknown error').slice(0,180);progress.style.width='0';run.disabled=false;}
 });
 save.addEventListener('click',()=>{if(!window.cutoutUrl)return;const a=document.createElement('a');a.href=window.cutoutUrl;a.download='promo-studio-cutout.png';a.click();});
