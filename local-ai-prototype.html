@@ -24,7 +24,7 @@ h1{font-size:clamp(30px,7vw,48px);line-height:1.02;letter-spacing:-.055em;margin
  <div class="checks"><div class="check"><b id="device">Checking device…</b><span>Hardware support</span></div><div class="check"><b>On-device</b><span>Photo processing</span></div><div class="check"><b>Free model</b><span>Apache-2.0 weights</span></div></div>
 </section>
 <section class="panel">
- <div class="row"><div><div class="label">02 · Create the cut-out</div><div class="small">Choose the model that best suits your photo.</div></div><button id="run" disabled>Remove background</button></div><label class="small" for="modelChoice">Segmentation engine<select id="modelChoice" style="display:block;width:100%;margin-top:7px;padding:12px;border-radius:10px;border:1px solid #30392e;background:#111710;color:#f6f8f2"><option value="modnet">Portrait · MODNet (small, ~7 MB)</option><option value="ormbg">Portrait detail test · ORMBG (~45 MB)</option></select></label>
+ <div class="row"><div><div class="label">02 · Create the cut-out</div><div class="small">Choose the model that best suits your photo.</div></div><button id="run" disabled>Remove background</button></div><label class="small" for="modelChoice">Segmentation engine<select id="modelChoice" style="display:block;width:100%;margin-top:7px;padding:12px;border-radius:10px;border:1px solid #30392e;background:#111710;color:#f6f8f2"><option value="modnet">Portrait · MODNet (small, ~7 MB)</option><option value="ormbg">Hair-detail comparison · ORMBG (~44 MB)</option></select></label>
  <div class="meter"><i id="progress"></i></div><div class="status" id="status" aria-live="polite">Choose a photo to begin.</div>
 </section>
 <section class="panel">
@@ -74,7 +74,7 @@ run.addEventListener('click',async()=>{
  try{
   const selectedModel=modelChoice.value,modelId=selectedModel==='ormbg'?'Orangebot/ormbg-ONNX':'Xenova/modnet';if(!segmenter||loadedModel!==selectedModel){segmenter=null;loadedModel=null;env.allowLocalModels=false;env.useBrowserCache=true;segmenter=await pipeline('background-removal',modelId,{device:'wasm',dtype:selectedModel==='ormbg'?'uint8':'q8',progress_callback:p=>{if(p.status==='progress'&&p.progress!=null){progress.style.width=Math.max(8,Math.min(90,p.progress))+'%';status.textContent='Downloading model: '+Math.round(p.progress)+'%';}}});loadedModel=selectedModel;}
   status.textContent='Separating the subject on your device…';progress.style.width='94%';
-  const result=await segmenter(source);status.textContent='Cleaning stray background and framing the subject…';cutout=refineCutout(result[0].toCanvas());
+  const result=await segmenter(source);if(selectedModel==='ormbg'){status.textContent='Preserving the model’s full soft-edge mask…';cutout=result[0].toCanvas();}else{status.textContent='Cleaning stray background and framing the subject…';cutout=refineCutout(result[0].toCanvas());}
   let blob;
   if(typeof cutout.convertToBlob==='function'){blob=await cutout.convertToBlob({type:'image/png'});}
   else if(typeof cutout.toBlob==='function'){blob=await new Promise((resolve,reject)=>cutout.toBlob(b=>b?resolve(b):reject(new Error('PNG conversion returned no image.')),'image/png'));}
