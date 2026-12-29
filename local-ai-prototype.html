@@ -97,9 +97,9 @@ saveVideo.addEventListener('click',async()=>{
  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){status.textContent='Video export is not supported by this browser yet.';return;}
  const w=720,h=900,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');if(!x)return;
  const themes={emerald:['#596452','#111710'],sunset:['#f4b77b','#28233c'],studio:['#f1e7d8','#544c50'],midnight:['#485b86','#101522']};const colors=themes[preview.dataset.scene]||themes.emerald;
- const stream=c.captureStream(30);let mime=['video/mp4;codecs=h264','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+ const stream=c.captureStream(30);const videoTrack=stream.getVideoTracks()[0];try{await videoTrack.applyConstraints({width:{exact:w},height:{exact:h},frameRate:{ideal:30,max:30}});}catch(e){console.warn('Recorder kept browser-selected canvas dimensions:',e);}let mime=['video/mp4;codecs=h264','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
  if(!mime){status.textContent='This browser has no supported video recording format.';return;}
- const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5000000}),chunks=[];
+ const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8000000}),chunks=[];
  recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
  recorder.onerror=()=>{status.textContent='Video recording failed on this device.';saveVideo.disabled=false;stream.getTracks().forEach(t=>t.stop());};
  recorder.onstop=()=>{const blob=new Blob(chunks,{type:mime}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='promo-studio-advert.'+(mime.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);stream.getTracks().forEach(t=>t.stop());status.textContent='Your 6-second advert video is ready.';saveVideo.disabled=false;};
