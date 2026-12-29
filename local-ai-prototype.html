@@ -40,15 +40,15 @@ function refineCutout(input){
  const x=c.getContext('2d',{willReadFrequently:true});if(!x)throw new Error('Canvas is unavailable.');
  x.drawImage(input,0,0);const w=c.width,h=c.height,im=x.getImageData(0,0,w,h),d=im.data,n=w*h;
  const seen=new Uint8Array(n),queue=new Int32Array(n);let best=[],bestSize=0;
- for(let p=0;p<n;p++){if(seen[p]||d[p*4+3]<42)continue;let head=0,tail=0;queue[tail++]=p;seen[p]=1;
+ for(let p=0;p<n;p++){if(seen[p]||d[p*4+3]<14)continue;let head=0,tail=0;queue[tail++]=p;seen[p]=1;
   while(head<tail){const q=queue[head++],px=q%w,py=(q/w)|0;
-   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const nx=px+dx,ny=py+dy;if(nx<0||ny<0||nx>=w||ny>=h)continue;const z=ny*w+nx;if(!seen[z]&&d[z*4+3]>=42){seen[z]=1;queue[tail++]=z;}}
+   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const nx=px+dx,ny=py+dy;if(nx<0||ny<0||nx>=w||ny>=h)continue;const z=ny*w+nx;if(!seen[z]&&d[z*4+3]>=14){seen[z]=1;queue[tail++]=z;}}
   }
   if(tail>bestSize){bestSize=tail;best=queue.slice(0,tail);}
  }
  if(!bestSize)throw new Error('The model did not find a clear subject.');
  const keep=new Uint8Array(n);let minX=w,minY=h,maxX=0,maxY=0;
- for(let k=0;k<best.length;k++){const p=best[k];keep[p]=1;const a=d[p*4+3];if(a<52)d[p*4+3]=0;const px=p%w,py=(p/w)|0;if(d[p*4+3]>8){if(px<minX)minX=px;if(px>maxX)maxX=px;if(py<minY)minY=py;if(py>maxY)maxY=py;}}
+ for(let k=0;k<best.length;k++){const p=best[k];keep[p]=1;const a=d[p*4+3];if(a<5)d[p*4+3]=0;const px=p%w,py=(p/w)|0;if(d[p*4+3]>8){if(px<minX)minX=px;if(px>maxX)maxX=px;if(py<minY)minY=py;if(py>maxY)maxY=py;}}
  for(let p=0;p<n;p++)if(!keep[p])d[p*4+3]=0;
  x.putImageData(im,0,0);
  const pad=Math.round(Math.max(maxX-minX+1,maxY-minY+1)*.045),left=Math.max(0,minX-pad),top=Math.max(0,minY-pad),right=Math.min(w,maxX+pad+1),bottom=Math.min(h,maxY+pad+1);
