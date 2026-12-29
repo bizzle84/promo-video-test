@@ -36,6 +36,25 @@ ctx.globalAlpha=.25+.75*entry;ctx.fillStyle=p.ink;ctx.font=(L==='editorial'?'17p
 for(let line of lines(offer,300).slice(0,2)){ctx.fillText(line,25,y);y+=21}
 if(L==='minimal'){ctx.strokeStyle=p.accent;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(24,570);ctx.lineTo(336,570);ctx.stroke();ctx.fillStyle=p.ink;ctx.font='700 12px system-ui';ctx.fillText(cta+'  →',24,600)}
 else{ctx.fillStyle=p.accent;let bw=Math.min(210,Math.max(145,ctx.measureText(cta).width+34));ctx.fillRect(24,574,bw,40);ctx.fillStyle=(L==='sale'||L==='editorial'||L==='beauty')?'#fffaf0':(L==='neon'?'#100d20':'#11160c');ctx.font='800 12px system-ui';ctx.fillText(cta,40,599)}
+
+// High-energy opening treatment: animated hook, kinetic accent and moving frame.
+if(motion<.48){
+ const t=motion/.48, ease=1-Math.pow(1-t,3);
+ ctx.save();
+ ctx.globalAlpha=Math.min(1,t*3);
+ ctx.fillStyle=p.accent;
+ ctx.fillRect(-360+ease*384,82,Math.max(0,Math.min(336,ease*336)),5);
+ ctx.globalAlpha=Math.min(1,t*2.5);
+ ctx.fillStyle=p.ink;
+ ctx.font='900 11px system-ui';
+ ctx.fillText('✦  '+(L==='sale'?'DON’T MISS THIS':L==='beauty'?'YOUR MOMENT STARTS NOW':L==='food'?'MADE TO MAKE YOU HUNGRY':L==='neon'?'TURN UP THE VIBE':'MEET YOUR NEW FAVOURITE')+'  ✦',24,72);
+ ctx.restore();
+}
+if(motion>.72){
+ const pulse=(motion-.72)/.28;
+ ctx.save();ctx.globalAlpha=pulse*.8;ctx.strokeStyle=p.accent;ctx.lineWidth=3;
+ ctx.strokeRect(7+Math.sin(motion*8)*3,7,346,626);ctx.restore();
+}
 ctx.fillStyle=p.ink;ctx.font='10px system-ui';ctx.fillText('MADE TO STAND OUT',24,628);ctx.restore();
 // Fast opening accent: a moving light bar gives the first frames an unmistakable motion cue.
 if(motion<.42){let k=motion/.42;ctx.save();ctx.globalAlpha=.9*(1-k*.45);ctx.fillStyle=p.accent;ctx.translate(-120+k*600,0);ctx.transform(1,0,-.32,1,0,0);ctx.fillRect(0,0,34,420);ctx.restore();}
