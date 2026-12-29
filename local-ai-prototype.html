@@ -101,19 +101,32 @@ saveVideo.addEventListener('click',async()=>{
  if(!mime){status.textContent='This browser has no supported video recording format.';return;}
  const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5000000}),chunks=[];
  recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
- recorder.onerror=()=>{status.textContent='Video recording failed on this device.';saveVideo.disabled=false;};
+ recorder.onerror=()=>{status.textContent='Video recording failed on this device.';saveVideo.disabled=false;stream.getTracks().forEach(t=>t.stop());};
  recorder.onstop=()=>{const blob=new Blob(chunks,{type:mime}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='promo-studio-advert.'+(mime.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);stream.getTracks().forEach(t=>t.stop());status.textContent='Your 6-second advert video is ready.';saveVideo.disabled=false;};
  saveVideo.disabled=true;status.textContent='Rendering your animated advert…';
- recorder.start();
- const start=performance.now(),duration=6000,brand=(brandText.value||'').trim().toUpperCase(),headline=(headlineText.value||'').trim(),cta=(ctaText.value||'').trim().toUpperCase();
- function frame(now){const t=Math.min(1,(now-start)/duration),ease=1-Math.pow(1-t,3);const g=x.createLinearGradient(0,0,w,h);g.addColorStop(0,colors[0]);g.addColorStop(1,colors[1]);x.fillStyle=g;x.fillRect(0,0,w,h);
- x.textAlign='center';x.fillStyle='#fff';x.shadowColor='#0008';x.shadowBlur=14;x.font='700 18px -apple-system,Arial';x.globalAlpha=Math.min(1,t*5);x.fillText(brand,w/2,58);
- x.font='800 38px -apple-system,Arial';if(headline){const words=headline.split(/\s+/);let lines=[],line='';for(const word of words){const test=line?line+' '+word:word;if(x.measureText(test).width>w-70&&line){lines.push(line);line=word;}else line=test;}if(line)lines.push(line);lines.slice(0,2).forEach((v,i)=>x.fillText(v,w/2,125+i*45));}
- const sc=Math.min(w*.82/cutout.width,h*.62/cutout.height)*Number(subjectScale.value)/100*(.92+ease*.08),dw=cutout.width*sc,dh=cutout.height*sc;x.globalAlpha=1;x.shadowColor='#0008';x.shadowBlur=30;x.shadowOffsetY=18;x.drawImage(cutout,(w-dw)/2,h-dh-40+Number(subjectPosition.value),dw,dh);
- if(cta&&t>.68){const a=Math.min(1,(t-.68)*5),bw=Math.min(390,Math.max(180,x.measureText(cta).width+70)),by=h-82;x.globalAlpha=a;x.shadowBlur=15;x.fillStyle='#c8ff45';x.beginPath();x.roundRect((w-bw)/2,by,bw,54,16);x.fill();x.shadowBlur=0;x.fillStyle='#11160c';x.font='800 22px -apple-system,Arial';x.fillText(cta,w/2,by+35);}
- x.globalAlpha=1;if(t<1)requestAnimationFrame(frame);else setTimeout(()=>recorder.stop(),250);
+ const brand=(brandText.value||'').trim().toUpperCase(),headline=(headlineText.value||'').trim(),cta=(ctaText.value||'').trim().toUpperCase();
+ const start=performance.now(),duration=6000;
+ function frame(now){
+  const t=Math.min(1,(now-start)/duration),ease=1-Math.pow(1-t,3);
+  const g=x.createLinearGradient(0,0,w,h);g.addColorStop(0,colors[0]);g.addColorStop(1,colors[1]);x.fillStyle=g;x.fillRect(0,0,w,h);
+  const sc=Math.min(w*.82/cutout.width,h*.60/cutout.height)*Number(subjectScale.value)/100*(.96+ease*.04),dw=cutout.width*sc,dh=cutout.height*sc;
+  x.save();x.shadowColor='#0007';x.shadowBlur=28;x.shadowOffsetY=18;x.globalAlpha=1;x.drawImage(cutout,(w-dw)/2,h-dh-28+Number(subjectPosition.value),dw,dh);x.restore();
+  // Draw all typography after the portrait so it remains clearly visible in every recorded frame.
+  x.save();x.textAlign='center';x.textBaseline='alphabetic';x.fillStyle='#fff';x.shadowColor='#0009';x.shadowBlur=12;x.globalAlpha=Math.min(1,t*5);
+  if(brand){x.font='700 18px -apple-system,Arial,sans-serif';x.fillText(brand,w/2,58);}
+  if(headline){
+   let fontSize=38;x.font='800 '+fontSize+'px -apple-system,Arial,sans-serif';
+   while(x.measureText(headline).width>w-64&&fontSize>25){fontSize-=1;x.font='800 '+fontSize+'px -apple-system,Arial,sans-serif';}
+   const words=headline.split(/\\s+/),lines=[];let line='';
+   for(const word of words){const test=line?line+' '+word:word;if(x.measureText(test).width>w-64&&line){lines.push(line);line=word;}else line=test;}
+   if(line)lines.push(line);x.font='800 '+fontSize+'px -apple-system,Arial,sans-serif';
+   lines.slice(0,2).forEach((v,i)=>x.fillText(v,w/2,125+i*(fontSize+8)));
+  }
+  x.restore();
+  if(cta&&t>.68){const alpha=Math.min(1,(t-.68)*5);x.save();x.globalAlpha=alpha;x.textAlign='center';x.shadowColor='#0005';x.shadowBlur=15;x.fillStyle='#c8ff45';const bw=Math.min(390,Math.max(180,(x.measureText(cta).width||160)+70)),by=h-82;x.beginPath();x.roundRect((w-bw)/2,by,bw,54,16);x.fill();x.shadowBlur=0;x.fillStyle='#11160c';x.font='800 22px -apple-system,Arial,sans-serif';x.fillText(cta,w/2,by+35);x.restore();}
+  if(t<1)requestAnimationFrame(frame);else setTimeout(()=>recorder.stop(),350);
  }
- requestAnimationFrame(frame);
+ recorder.start();requestAnimationFrame(frame);
 });
 document.querySelector('#reset').addEventListener('click',()=>{fileInput.value='';source=null;cutout=null;preview.classList.remove('ready');preview.innerHTML='<div class="empty">Your transformed photo will appear here.</div>';run.disabled=true;save.disabled=true;saveScene.disabled=true;saveVideo.disabled=true;status.textContent='Choose a photo to begin.';progress.style.width='0';});
 </script></body></html>
