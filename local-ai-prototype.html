@@ -33,7 +33,7 @@ h1{font-size:clamp(30px,7vw,48px);line-height:1.02;letter-spacing:-.055em;margin
  <div style="display:grid;gap:10px;margin:14px 0"><label class="small">Brand / business name<input id="brandText" maxlength="32" placeholder="YOUR BRAND" style="display:block;width:100%;margin-top:5px;padding:12px;border-radius:10px;border:1px solid #30392e;background:#111710;color:#f6f8f2"></label><label class="small">Advert headline<input id="headlineText" maxlength="54" placeholder="Make it unforgettable" style="display:block;width:100%;margin-top:5px;padding:12px;border-radius:10px;border:1px solid #30392e;background:#111710;color:#f6f8f2"></label><label class="small">Call to action<input id="ctaText" maxlength="26" placeholder="SHOP NOW" style="display:block;width:100%;margin-top:5px;padding:12px;border-radius:10px;border:1px solid #30392e;background:#111710;color:#f6f8f2"></label></div>
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0"><label class="small">Subject size <output id="scaleValue">100%</output><input id="subjectScale" type="range" min="75" max="125" value="100" style="display:block;width:100%;accent-color:#c8ff45"></label><label class="small">Vertical position <output id="positionValue">0</output><input id="subjectPosition" type="range" min="-100" max="100" value="0" style="display:block;width:100%;accent-color:#c8ff45"></label></div>
  <div class="actions" id="scenes"><button class="ghost" data-scene="emerald">Emerald</button><button class="ghost" data-scene="sunset">Sunset</button><button class="ghost" data-scene="studio">Studio</button><button class="ghost" data-scene="midnight">Midnight</button></div>
- <div class="actions"><button id="save" class="ghost" disabled>Save transparent PNG</button><button id="saveScene" disabled>Save advert image</button><button id="reset" class="ghost">Start again</button></div>
+ <div class="actions"><button id="save" class="ghost" disabled>Save transparent PNG</button><button id="saveScene" disabled>Save advert image</button><button id="saveVideo" disabled>Export 6-second video</button><button id="reset" class="ghost">Start again</button></div>
 </section>
 <p class="small">Prototype only. Model quality, speed and memory use vary by device. The first model download requires an internet connection; processing happens locally after it loads.</p>
 </main>
@@ -42,6 +42,7 @@ import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transfo
 const fileInput=document.querySelector('#file'),run=document.querySelector('#run'),status=document.querySelector('#status'),progress=document.querySelector('#progress'),preview=document.querySelector('#preview'),save=document.querySelector('#save'),saveScene=document.querySelector('#saveScene');
 const brandText=document.querySelector('#brandText'),headlineText=document.querySelector('#headlineText');
 const ctaText=document.querySelector('#ctaText');
+const saveVideo=document.querySelector('#saveVideo');
 const subjectScale=document.querySelector('#subjectScale'),subjectPosition=document.querySelector('#subjectPosition'),scaleValue=document.querySelector('#scaleValue'),positionValue=document.querySelector('#positionValue');
 let source=null,cutout=null,segmenter=null;
 let loadedModel=null;const modelChoice=document.querySelector('#modelChoice');
@@ -70,7 +71,7 @@ subjectScale.addEventListener('input',updateSubjectTransform);subjectPosition.ad
 fileInput.addEventListener('change',()=>{
  const file=fileInput.files?.[0];if(!file)return;
  if(file.size>15*1024*1024){status.textContent='Please choose an image under 15 MB for this device-side test.';fileInput.value='';return;}
- if(source)URL.revokeObjectURL(source);source=URL.createObjectURL(file);cutout=null;save.disabled=true;saveScene.disabled=true;run.disabled=false;
+ if(source)URL.revokeObjectURL(source);source=URL.createObjectURL(file);cutout=null;save.disabled=true;saveScene.disabled=true;saveVideo.disabled=true;run.disabled=false;
  const img=new Image();img.onload=()=>{preview.classList.remove('ready');preview.innerHTML='';img.alt='Selected source photo';img.style.maxHeight='420px';preview.append(img);};img.src=source;
  status.textContent='Photo selected. Ready to process on this device.';
 });
@@ -85,11 +86,34 @@ run.addEventListener('click',async()=>{
   else if(typeof cutout.toBlob==='function'){blob=await new Promise((resolve,reject)=>cutout.toBlob(b=>b?resolve(b):reject(new Error('PNG conversion returned no image.')),'image/png'));}
   else {const fallback=document.createElement('canvas');fallback.width=cutout.width;fallback.height=cutout.height;const ctx=fallback.getContext('2d');if(!ctx)throw new Error('Canvas is unavailable.');ctx.drawImage(cutout,0,0);blob=await new Promise((resolve,reject)=>fallback.toBlob(b=>b?resolve(b):reject(new Error('PNG conversion failed.')),'image/png'));}
   if(!blob)throw new Error('PNG conversion returned no image.');
-  if(window.cutoutUrl)URL.revokeObjectURL(window.cutoutUrl);window.cutoutUrl=URL.createObjectURL(blob);const out=new Image();out.onload=()=>{preview.innerHTML='';preview.classList.add('ready');out.alt='AI background-removed subject';preview.append(out);save.disabled=false;saveScene.disabled=false;updateSubjectTransform();progress.style.width='100%';status.textContent='Done. Background cleaned and subject cropped locally.';run.disabled=false;};out.src=window.cutoutUrl;
+  if(window.cutoutUrl)URL.revokeObjectURL(window.cutoutUrl);window.cutoutUrl=URL.createObjectURL(blob);const out=new Image();out.onload=()=>{preview.innerHTML='';preview.classList.add('ready');out.alt='AI background-removed subject';preview.append(out);save.disabled=false;saveScene.disabled=false;saveVideo.disabled=false;updateSubjectTransform();progress.style.width='100%';status.textContent='Done. Background cleaned and subject cropped locally.';run.disabled=false;};out.src=window.cutoutUrl;
  }catch(e){console.error(e);status.textContent='Cut-out failed: '+String(e?.message||'unknown error').slice(0,180);progress.style.width='0';run.disabled=false;}
 });
 save.addEventListener('click',()=>{if(!window.cutoutUrl)return;const a=document.createElement('a');a.href=window.cutoutUrl;a.download='promo-studio-cutout.png';a.click();});
 document.querySelector('#scenes').addEventListener('click',e=>{const b=e.target.closest('button[data-scene]');if(b)preview.dataset.scene=b.dataset.scene;});
 saveScene.addEventListener('click',()=>{if(!cutout)return;const w=1080,h=1350,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');if(!x)return;const themes={emerald:['#596452','#111710'],sunset:['#f4b77b','#28233c'],studio:['#f1e7d8','#544c50'],midnight:['#485b86','#101522']};const colors=themes[preview.dataset.scene]||themes.emerald,g=x.createLinearGradient(0,0,w,h);g.addColorStop(0,colors[0]);g.addColorStop(1,colors[1]);x.fillStyle=g;x.fillRect(0,0,w,h);const scale=Math.min(w*.86/cutout.width,h*.72/cutout.height)*Number(subjectScale.value)/100,dw=cutout.width*scale,dh=cutout.height*scale;x.textAlign='center';x.fillStyle='#ffffff';x.shadowColor='#0008';x.shadowBlur=18;x.font='700 28px -apple-system,Arial';x.fillText((brandText.value||'').trim().toUpperCase(),w/2,92);x.font='800 64px -apple-system,Arial';const headline=(headlineText.value||'').trim();if(headline){const words=headline.split(/\s+/);let lines=[],line='';for(const word of words){const test=line?line+' '+word:word;if(x.measureText(test).width>w-120&&line){lines.push(line);line=word;}else line=test;}if(line)lines.push(line);lines.slice(0,2).forEach((t,i)=>x.fillText(t,w/2,190+i*72));}x.shadowColor='#0008';x.shadowBlur=42;x.shadowOffsetY=24;x.drawImage(cutout,(w-dw)/2,h-dh-45+Number(subjectPosition.value)*2,dw,dh);const cta=(ctaText.value||'').trim();if(cta){const bw=Math.min(560,Math.max(260,x.measureText(cta.toUpperCase()).width+100)),bh=82,bx=(w-bw)/2,by=h-125;x.shadowColor='#0005';x.shadowBlur=22;x.fillStyle='#c8ff45';x.beginPath();x.roundRect(bx,by,bw,bh,24);x.fill();x.shadowBlur=0;x.fillStyle='#11160c';x.font='800 32px -apple-system,Arial';x.textAlign='center';x.fillText(cta.toUpperCase(),w/2,by+53);}c.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='promo-studio-advert.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);},'image/png');});
-document.querySelector('#reset').addEventListener('click',()=>{fileInput.value='';source=null;cutout=null;preview.classList.remove('ready');preview.innerHTML='<div class="empty">Your transformed photo will appear here.</div>';run.disabled=true;save.disabled=true;saveScene.disabled=true;status.textContent='Choose a photo to begin.';progress.style.width='0';});
+saveVideo.addEventListener('click',async()=>{
+ if(!cutout)return;
+ if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){status.textContent='Video export is not supported by this browser yet.';return;}
+ const w=720,h=900,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');if(!x)return;
+ const themes={emerald:['#596452','#111710'],sunset:['#f4b77b','#28233c'],studio:['#f1e7d8','#544c50'],midnight:['#485b86','#101522']};const colors=themes[preview.dataset.scene]||themes.emerald;
+ const stream=c.captureStream(30);let mime=['video/mp4;codecs=h264','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+ if(!mime){status.textContent='This browser has no supported video recording format.';return;}
+ const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5000000}),chunks=[];
+ recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+ recorder.onerror=()=>{status.textContent='Video recording failed on this device.';saveVideo.disabled=false;};
+ recorder.onstop=()=>{const blob=new Blob(chunks,{type:mime}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='promo-studio-advert.'+(mime.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);stream.getTracks().forEach(t=>t.stop());status.textContent='Your 6-second advert video is ready.';saveVideo.disabled=false;};
+ saveVideo.disabled=true;status.textContent='Rendering your animated advert…';
+ recorder.start();
+ const start=performance.now(),duration=6000,brand=(brandText.value||'').trim().toUpperCase(),headline=(headlineText.value||'').trim(),cta=(ctaText.value||'').trim().toUpperCase();
+ function frame(now){const t=Math.min(1,(now-start)/duration),ease=1-Math.pow(1-t,3);const g=x.createLinearGradient(0,0,w,h);g.addColorStop(0,colors[0]);g.addColorStop(1,colors[1]);x.fillStyle=g;x.fillRect(0,0,w,h);
+ x.textAlign='center';x.fillStyle='#fff';x.shadowColor='#0008';x.shadowBlur=14;x.font='700 18px -apple-system,Arial';x.globalAlpha=Math.min(1,t*5);x.fillText(brand,w/2,58);
+ x.font='800 38px -apple-system,Arial';if(headline){const words=headline.split(/\s+/);let lines=[],line='';for(const word of words){const test=line?line+' '+word:word;if(x.measureText(test).width>w-70&&line){lines.push(line);line=word;}else line=test;}if(line)lines.push(line);lines.slice(0,2).forEach((v,i)=>x.fillText(v,w/2,125+i*45));}
+ const sc=Math.min(w*.82/cutout.width,h*.62/cutout.height)*Number(subjectScale.value)/100*(.92+ease*.08),dw=cutout.width*sc,dh=cutout.height*sc;x.globalAlpha=1;x.shadowColor='#0008';x.shadowBlur=30;x.shadowOffsetY=18;x.drawImage(cutout,(w-dw)/2,h-dh-40+Number(subjectPosition.value),dw,dh);
+ if(cta&&t>.68){const a=Math.min(1,(t-.68)*5),bw=Math.min(390,Math.max(180,x.measureText(cta).width+70)),by=h-82;x.globalAlpha=a;x.shadowBlur=15;x.fillStyle='#c8ff45';x.beginPath();x.roundRect((w-bw)/2,by,bw,54,16);x.fill();x.shadowBlur=0;x.fillStyle='#11160c';x.font='800 22px -apple-system,Arial';x.fillText(cta,w/2,by+35);}
+ x.globalAlpha=1;if(t<1)requestAnimationFrame(frame);else setTimeout(()=>recorder.stop(),250);
+ }
+ requestAnimationFrame(frame);
+});
+document.querySelector('#reset').addEventListener('click',()=>{fileInput.value='';source=null;cutout=null;preview.classList.remove('ready');preview.innerHTML='<div class="empty">Your transformed photo will appear here.</div>';run.disabled=true;save.disabled=true;saveScene.disabled=true;saveVideo.disabled=true;status.textContent='Choose a photo to begin.';progress.style.width='0';});
 </script></body></html>
