@@ -45,7 +45,7 @@ fileInput.addEventListener('change',()=>{
 run.addEventListener('click',async()=>{
  if(!source)return;run.disabled=true;progress.style.width='8%';status.textContent='Loading the local AI engine…';
  try{
-  if(!segmenter){env.allowLocalModels=false;env.useBrowserCache=true;segmenter=await pipeline('background-removal','Xenova/modnet',{device:'wasm',dtype:'q8',progress_callback:p=>{if(p.status==='progress'&&p.progress!=null){progress.style.width=Math.max(8,Math.min(90,p.progress))+'%';status.textContent='Downloading model: '+Math.round(p.progress)+'%';}}});}
+  if(!segmenter){env.allowLocalModels=false;env.useBrowserCache=true;segmenter=await pipeline('background-removal','Xenova/modnet',{progress_callback:p=>{if(p.status==='progress'&&p.progress!=null){progress.style.width=Math.max(8,Math.min(90,p.progress))+'%';status.textContent='Downloading model: '+Math.round(p.progress)+'%';}}});}
   status.textContent='Separating the subject on your device…';progress.style.width='94%';
   const result=await segmenter(source);cutout=result[0].toCanvas();
   cutout.toBlob(blob=>{if(!blob){status.textContent='Could not create the PNG on this device.';run.disabled=false;return;}if(window.cutoutUrl)URL.revokeObjectURL(window.cutoutUrl);window.cutoutUrl=URL.createObjectURL(blob);const out=new Image();out.onload=()=>{preview.innerHTML='';preview.classList.add('ready');out.alt='AI background-removed subject';preview.append(out);save.disabled=false;progress.style.width='100%';status.textContent='Done. Your photo has been separated locally.';run.disabled=false;};out.src=window.cutoutUrl;},'image/png');
