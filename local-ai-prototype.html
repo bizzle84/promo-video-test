@@ -24,7 +24,7 @@ h1{font-size:clamp(30px,7vw,48px);line-height:1.02;letter-spacing:-.055em;margin
  <div class="checks"><div class="check"><b id="device">Checking device…</b><span>Hardware support</span></div><div class="check"><b>On-device</b><span>Photo processing</span></div><div class="check"><b>Free model</b><span>Apache-2.0 weights</span></div></div>
 </section>
 <section class="panel">
- <div class="row"><div><div class="label">02 · Create the cut-out</div><div class="small">The AI model downloads on first use and may take a little time.</div></div><button id="run" disabled>Remove background</button></div>
+ <div class="row"><div><div class="label">02 · Create the cut-out</div><div class="small">Choose the model that best suits your photo.</div></div><button id="run" disabled>Remove background</button></div><label class="small" for="modelChoice">Segmentation engine<select id="modelChoice" style="display:block;width:100%;margin-top:7px;padding:12px;border-radius:10px;border:1px solid #30392e;background:#111710;color:#f6f8f2"><option value="modnet">Portrait · MODNet (small, ~7 MB)</option><option value="ormbg">Portrait detail test · ORMBG (~45 MB)</option></select></label>
  <div class="meter"><i id="progress"></i></div><div class="status" id="status" aria-live="polite">Choose a photo to begin.</div>
 </section>
 <section class="panel">
@@ -41,6 +41,7 @@ import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transfo
 const fileInput=document.querySelector('#file'),run=document.querySelector('#run'),status=document.querySelector('#status'),progress=document.querySelector('#progress'),preview=document.querySelector('#preview'),save=document.querySelector('#save'),saveScene=document.querySelector('#saveScene');
 const brandText=document.querySelector('#brandText'),headlineText=document.querySelector('#headlineText');
 let source=null,cutout=null,segmenter=null;
+let loadedModel=null;const modelChoice=document.querySelector('#modelChoice');
 function refineCutout(input){
  const c=document.createElement('canvas');c.width=input.width;c.height=input.height;
  const x=c.getContext('2d',{willReadFrequently:true});if(!x)throw new Error('Canvas is unavailable.');
@@ -71,7 +72,7 @@ fileInput.addEventListener('change',()=>{
 run.addEventListener('click',async()=>{
  if(!source)return;run.disabled=true;progress.style.width='8%';status.textContent='Loading the local AI engine…';
  try{
-  if(!segmenter){env.allowLocalModels=false;env.useBrowserCache=true;segmenter=await pipeline('background-removal','Xenova/modnet',{device:'wasm',dtype:'q8',progress_callback:p=>{if(p.status==='progress'&&p.progress!=null){progress.style.width=Math.max(8,Math.min(90,p.progress))+'%';status.textContent='Downloading model: '+Math.round(p.progress)+'%';}}});}
+  const selectedModel=modelChoice.value,modelId=selectedModel==='ormbg'?'Orangebot/ormbg-ONNX':'Xenova/modnet';if(!segmenter||loadedModel!==selectedModel){segmenter=null;loadedModel=null;env.allowLocalModels=false;env.useBrowserCache=true;segmenter=await pipeline('background-removal',modelId,{device:'wasm',dtype:selectedModel==='ormbg'?'uint8':'q8',progress_callback:p=>{if(p.status==='progress'&&p.progress!=null){progress.style.width=Math.max(8,Math.min(90,p.progress))+'%';status.textContent='Downloading model: '+Math.round(p.progress)+'%';}}});loadedModel=selectedModel;}
   status.textContent='Separating the subject on your device…';progress.style.width='94%';
   const result=await segmenter(source);status.textContent='Cleaning stray background and framing the subject…';cutout=refineCutout(result[0].toCanvas());
   let blob;
