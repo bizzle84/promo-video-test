@@ -49,8 +49,13 @@ run.addEventListener('click',async()=>{
   if(!segmenter){env.allowLocalModels=false;env.useBrowserCache=true;segmenter=await pipeline('background-removal','Xenova/modnet',{device:'wasm',dtype:'q8',progress_callback:p=>{if(p.status==='progress'&&p.progress!=null){progress.style.width=Math.max(8,Math.min(90,p.progress))+'%';status.textContent='Downloading model: '+Math.round(p.progress)+'%';}}});}
   status.textContent='Separating the subject on your device…';progress.style.width='94%';
   const result=await segmenter(source);cutout=result[0].toCanvas();
-  cutout.toBlob(blob=>{if(!blob){status.textContent='Could not create the PNG on this device.';run.disabled=false;return;}if(window.cutoutUrl)URL.revokeObjectURL(window.cutoutUrl);window.cutoutUrl=URL.createObjectURL(blob);const out=new Image();out.onload=()=>{preview.innerHTML='';preview.classList.add('ready');out.alt='AI background-removed subject';preview.append(out);save.disabled=false;progress.style.width='100%';status.textContent='Done. Your photo has been separated locally.';run.disabled=false;};out.src=window.cutoutUrl;},'image/png');
- }catch(e){console.error(e);status.textContent='This device could not complete the AI cut-out. Try a smaller image or another browser. Details: '+(e?.message||'unknown error');progress.style.width='0';run.disabled=false;}
+  let blob;
+  if(typeof cutout.convertToBlob==='function'){blob=await cutout.convertToBlob({type:'image/png'});}
+  else if(typeof cutout.toBlob==='function'){blob=await new Promise((resolve,reject)=>cutout.toBlob(b=>b?resolve(b):reject(new Error('PNG conversion returned no image.')),'image/png'));}
+  else {const fallback=document.createElement('canvas');fallback.width=cutout.width;fallback.height=cutout.height;const ctx=fallback.getContext('2d');if(!ctx)throw new Error('Canvas is unavailable.');ctx.drawImage(cutout,0,0);blob=await new Promise((resolve,reject)=>fallback.toBlob(b=>b?resolve(b):reject(new Error('PNG conversion failed.')),'image/png'));}
+  if(!blob)throw new Error('PNG conversion returned no image.');
+  if(window.cutoutUrl)URL.revokeObjectURL(window.cutoutUrl);window.cutoutUrl=URL.createObjectURL(blob);const out=new Image();out.onload=()=>{preview.innerHTML='';preview.classList.add('ready');out.alt='AI background-removed subject';preview.append(out);save.disabled=false;progress.style.width='100%';status.textContent='Done. Your photo has been separated locally.';run.disabled=false;};out.src=window.cutoutUrl;
+ }catch(e){console.error(e);status.textContent='Cut-out failed: '+String(e?.message||'unknown error').slice(0,180);progress.style.width='0';run.disabled=false;}
 });
 save.addEventListener('click',()=>{if(!window.cutoutUrl)return;const a=document.createElement('a');a.href=window.cutoutUrl;a.download='promo-studio-cutout.png';a.click();});
 document.querySelector('#reset').addEventListener('click',()=>{fileInput.value='';source=null;cutout=null;preview.classList.remove('ready');preview.innerHTML='<div class="empty">Your transformed photo will appear here.</div>';run.disabled=true;save.disabled=true;status.textContent='Choose a photo to begin.';progress.style.width='0';});
