@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10130f">
+<title>Promo Studio — Local AI Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#10130f;--panel:#191e18;--line:#30392e;--lime:#c8ff45;--muted:#aab3a4;--white:#f6f8f2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{width:min(920px,100%);margin:auto;padding:26px 18px 48px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:28px}.brand{font-weight:800;letter-spacing:-.04em;font-size:20px}.tag{font-size:11px;color:var(--lime);border:1px solid #53604a;border-radius:99px;padding:5px 9px;letter-spacing:.08em}
+h1{font-size:clamp(30px,7vw,48px);line-height:1.02;letter-spacing:-.055em;margin:0 0 12px}.intro{color:var(--muted);max-width:620px;margin:0 0 24px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;margin:16px 0}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.label{font-weight:700}.small{font-size:12px;color:var(--muted)}button,.upload{border:0;border-radius:12px;padding:12px 16px;font-weight:750;background:var(--lime);color:#11160c;cursor:pointer;display:inline-flex;justify-content:center;align-items:center;min-height:44px}button:disabled{opacity:.45;cursor:wait}.upload input{display:none}.ghost{background:#30392e;color:var(--white)}.status{color:var(--muted);font-size:13px;margin-top:12px;min-height:20px}.meter{height:5px;background:#30392e;border-radius:8px;overflow:hidden;margin-top:12px}.meter i{display:block;width:0;height:100%;background:var(--lime);transition:width .25s}.preview{min-height:280px;border-radius:16px;overflow:hidden;position:relative;background:radial-gradient(ellipse at 70% 20%,#596452 0%,#263024 35%,#111710 75%);display:grid;place-items:center}.preview:before{content:"";position:absolute;inset:auto -10% -38% -10%;height:65%;background:radial-gradient(ellipse,#c8ff4530,transparent 65%);filter:blur(16px)}.preview img{position:relative;z-index:1;max-width:88%;max-height:430px;object-fit:contain;filter:drop-shadow(0 22px 24px #0009);animation:float 5s ease-in-out infinite}.empty{color:#aab3a4;text-align:center;padding:35px;position:relative;z-index:2}.preview.ready{background:radial-gradient(ellipse at 50% 30%,#596452 0%,#263024 42%,#111710 100%)}@keyframes float{0%,100%{transform:translateY(5px) scale(1)}50%{transform:translateY(-8px) scale(1.015)}}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.checks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}.check{background:#111710;border:1px solid var(--line);border-radius:12px;padding:11px}.check b{display:block;font-size:12px}.check span{color:var(--muted);font-size:11px}@media(max-width:560px){main{padding:20px 14px 36px}.checks{grid-template-columns:1fr}.preview{min-height:260px}}
+</style>
+</head>
+<body><main>
+<header class="top"><div class="brand">Promo Studio</div><div class="tag">LOCAL AI LAB · PROTOTYPE</div></header>
+<h1>Make your photo<br><span style="color:var(--lime)">the whole scene.</span></h1>
+<p class="intro">A first experiment in device-side creative tools. Select a photo, separate the subject locally, then preview it against a cinematic scene. Your photo is processed in this browser — it is not uploaded to our server.</p>
+<section class="panel">
+ <div class="row"><div><div class="label">01 · Choose a photo</div><div class="small">Portraits work best in this first test.</div></div><label class="upload">Choose photo<input id="file" type="file" accept="image/*"></label></div>
+ <div class="checks"><div class="check"><b id="device">Checking device…</b><span>Hardware support</span></div><div class="check"><b>On-device</b><span>Photo processing</span></div><div class="check"><b>Free model</b><span>Apache-2.0 weights</span></div></div>
+</section>
+<section class="panel">
+ <div class="row"><div><div class="label">02 · Create the cut-out</div><div class="small">The AI model downloads on first use and may take a little time.</div></div><button id="run" disabled>Remove background</button></div>
+ <div class="meter"><i id="progress"></i></div><div class="status" id="status" aria-live="polite">Choose a photo to begin.</div>
+</section>
+<section class="panel">
+ <div class="row"><div><div class="label">03 · Your cinematic layer</div><div class="small">A transparent subject, ready for creative composition.</div></div></div>
+ <div class="preview" id="preview"><div class="empty">Your transformed photo will appear here.</div></div>
+ <div class="actions"><button id="save" class="ghost" disabled>Save transparent PNG</button><button id="reset" class="ghost">Start again</button></div>
+</section>
+<p class="small">Prototype only. Model quality, speed and memory use vary by device. The first model download requires an internet connection; processing happens locally after it loads.</p>
+</main>
+<script type="module">
+import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
+const fileInput=document.querySelector('#file'),run=document.querySelector('#run'),status=document.querySelector('#status'),progress=document.querySelector('#progress'),preview=document.querySelector('#preview'),save=document.querySelector('#save');
+let source=null,cutout=null,segmenter=null;
+document.querySelector('#device').textContent=('gpu' in navigator)?'WebGPU available':'CPU / WASM mode';
+fileInput.addEventListener('change',()=>{
+ const file=fileInput.files?.[0];if(!file)return;
+ if(file.size>15*1024*1024){status.textContent='Please choose an image under 15 MB for this device-side test.';fileInput.value='';return;}
+ if(source)URL.revokeObjectURL(source);source=URL.createObjectURL(file);cutout=null;save.disabled=true;run.disabled=false;
+ const img=new Image();img.onload=()=>{preview.classList.remove('ready');preview.innerHTML='';img.alt='Selected source photo';img.style.maxHeight='420px';preview.append(img);};img.src=source;
+ status.textContent='Photo selected. Ready to process on this device.';
+});
+run.addEventListener('click',async()=>{
+ if(!source)return;run.disabled=true;progress.style.width='8%';status.textContent='Loading the local AI engine…';
+ try{
+  if(!segmenter){env.allowLocalModels=false;env.useBrowserCache=true;segmenter=await pipeline('background-removal','Xenova/modnet',{device:'wasm',dtype:'q8',progress_callback:p=>{if(p.status==='progress'&&p.progress!=null){progress.style.width=Math.max(8,Math.min(90,p.progress))+'%';status.textContent='Downloading model: '+Math.round(p.progress)+'%';}}});}
+  status.textContent='Separating the subject on your device…';progress.style.width='94%';
+  const result=await segmenter(source);cutout=result[0].toCanvas();
+  cutout.toBlob(blob=>{if(!blob){status.textContent='Could not create the PNG on this device.';run.disabled=false;return;}if(window.cutoutUrl)URL.revokeObjectURL(window.cutoutUrl);window.cutoutUrl=URL.createObjectURL(blob);const out=new Image();out.onload=()=>{preview.innerHTML='';preview.classList.add('ready');out.alt='AI background-removed subject';preview.append(out);save.disabled=false;progress.style.width='100%';status.textContent='Done. Your photo has been separated locally.';run.disabled=false;};out.src=window.cutoutUrl;},'image/png');
+ }catch(e){console.error(e);status.textContent='This device could not complete the AI cut-out. Try a smaller image or another browser. Details: '+(e?.message||'unknown error');progress.style.width='0';run.disabled=false;}
+});
+save.addEventListener('click',()=>{if(!window.cutoutUrl)return;const a=document.createElement('a');a.href=window.cutoutUrl;a.download='promo-studio-cutout.png';a.click();});
+document.querySelector('#reset').addEventListener('click',()=>{fileInput.value='';source=null;cutout=null;preview.classList.remove('ready');preview.innerHTML='<div class="empty">Your transformed photo will appear here.</div>';run.disabled=true;save.disabled=true;status.textContent='Choose a photo to begin.';progress.style.width='0';});
+</script></body></html>
